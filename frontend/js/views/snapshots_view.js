@@ -9,6 +9,12 @@ window.VSSnapshots = {
     async freeze(id){ try{ await VSApi.freezeSnapshot(id); await this.load(); } catch(e){ this.err=e.message; } },
     async voidSnap(id){ try{ await VSApi.voidSnapshot(id); await this.load(); } catch(e){ this.err=e.message; } },
     async open(id){ try{ this.detail = await VSApi.getSnapshot(id); } catch(e){ this.err=e.message; } },
+    fmt(ts){ return ts ? new Date(ts*1000).toLocaleString() : "-"; },
+    sealed(r){ return r.status === "frozen" && r.frozen_at != null; },
+    integrity(r){
+      if (r.status === "frozen") return r.frozen_at != null ? "sealed" : "missing_frozen_at";
+      return r.status;
+    },
   },
   template: `
   <div>
@@ -26,11 +32,19 @@ window.VSSnapshots = {
       <h2>快照列表</h2>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>编号</th><th>议事会</th><th>区块</th><th>总算力</th><th>状态</th><th>操作</th></tr></thead>
+          <thead><tr><th>编号</th><th>议事会</th><th>区块</th><th>总算力</th><th>状态</th><th>冻结时刻</th><th>操作</th></tr></thead>
           <tbody>
             <tr v-for="r in rows" :key="r.id">
               <td>{{ r.code }}</td><td>{{ r.council_id }}</td><td>{{ r.block_label }}</td><td>{{ r.total_power }}</td>
-              <td><span class="tag" :class="r.status==='frozen'?'ok':(r.status==='draft'?'warn':'bad')">{{ r.status }}</span></td>
+              <td>
+                <span class="tag" :class="r.status==='frozen'?'ok':(r.status==='draft'?'warn':'bad')">{{ r.status }}</span>
+                <span class="tag bad" v-if="r.status==='frozen' && r.frozen_at==null">缺冻结时刻 · 未封存</span>
+              </td>
+              <td>
+                <span v-if="r.frozen_at != null">{{ fmt(r.frozen_at) }}</span>
+                <span class="tag bad" v-else-if="r.status==='frozen'">缺时刻</span>
+                <span v-else>-</span>
+              </td>
               <td>
                 <button class="btn ghost" @click="open(r.id)">明细</button>
                 <button class="btn ghost" v-if="r.status==='draft'" @click="freeze(r.id)">冻结</button>
@@ -43,6 +57,11 @@ window.VSSnapshots = {
     </div>
     <div class="panel" v-if="detail">
       <h2>快照明细 {{ detail.code }}</h2>
+      <p>
+        状态 <span class="tag" :class="detail.status==='frozen'?'ok':'warn'">{{ detail.status }}</span>
+        · 冻结时刻 {{ fmt(detail.frozen_at) }}
+        <span class="tag bad" v-if="detail.status==='frozen' && detail.frozen_at==null">缺冻结时刻 · 不得作为正式快照引用</span>
+      </p>
       <div class="table-wrap">
         <table>
           <thead><tr><th>地址</th><th>算力</th></tr></thead>

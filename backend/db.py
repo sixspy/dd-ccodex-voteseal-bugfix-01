@@ -357,11 +357,21 @@ def rows_to_list(rows) -> list:
 
 
 def audit(conn: sqlite3.Connection, actor: str, action: str, target: str, detail: str) -> None:
-    code = f"AUD-{int(time.time() * 1000) % 10_000_000:07d}"
-    conn.execute(
-        "INSERT INTO audit_logs(code,actor,action,target,detail,created_at) VALUES(?,?,?,?,?,?)",
-        (code, actor, action, target, detail, time.time()),
-    )
+    """审计落库。编号需抗并发碰撞：争用痕与正式记录可能在同毫秒写入。"""
+    now = time.time()
+    base = int(now * 1_000_000) % 100_000_000
+    for attempt in range(100):
+        code = f"AUD-{(base + attempt) % 100_000_000:08d}"
+        try:
+            conn.execute(
+                "INSERT INTO audit_logs(code,actor,action,target,detail,created_at) "
+                "VALUES(?,?,?,?,?,?)",
+                (code, actor, action, target, detail, now),
+            )
+            return
+        except sqlite3.IntegrityError:
+            continue
+    raise sqlite3.IntegrityError("审计编号生成失败：连续碰撞")
 
 
 def require_users():

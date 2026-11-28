@@ -1,6 +1,7 @@
 """资源争用锁。"""
 from __future__ import annotations
 
+import sqlite3
 import time
 from typing import Annotated
 
@@ -19,18 +20,20 @@ class LockBody(BaseModel):
 
 
 def try_acquire(conn, resource_key: str, holder: str, reason: str = "") -> bool:
-    existing = conn.execute(
-        "SELECT * FROM resource_locks WHERE resource_key=?", (resource_key,)
-    ).fetchone()
-    if existing and existing["holder"] != holder:
-        return False
-    if existing:
+    """原子取锁：锁行立即落库，跨会话可见，避免双会话同时进临界区。"""
+    try:
+        conn.execute(
+            "INSERT INTO resource_locks(resource_key,holder,reason,created_at) VALUES(?,?,?,?)",
+            (resource_key, holder, reason, time.time()),
+        )
+        conn.commit()
         return True
-    conn.execute(
-        "INSERT INTO resource_locks(resource_key,holder,reason,created_at) VALUES(?,?,?,?)",
-        (resource_key, holder, reason, time.time()),
-    )
-    return True
+    except sqlite3.IntegrityError:
+        conn.rollback()
+        existing = conn.execute(
+            "SELECT holder FROM resource_locks WHERE resource_key=?", (resource_key,)
+        ).fetchone()
+        return bool(existing and existing["holder"] == holder)
 
 
 def release(conn, resource_key: str, holder: str | None = None) -> None:

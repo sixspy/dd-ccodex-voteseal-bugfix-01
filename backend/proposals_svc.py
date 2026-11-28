@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from auth import current_user, require_roles
 from db import audit, connect, row_to_dict, rows_to_list
-from policies import assert_council_active, assert_proposal_status, assert_snapshot_status, quorum_ok
+from policies import assert_council_active, assert_proposal_status, assert_snapshot_sealed, quorum_ok
 
 router = APIRouter(prefix="/api/proposals", tags=["proposals"])
 
@@ -84,7 +84,7 @@ def publish_proposal(proposal_id: int, body: PublishIn, user=Depends(require_rol
         council = conn.execute("SELECT * FROM councils WHERE id=?", (prop["council_id"],)).fetchone()
         assert_council_active(council)
         snap = conn.execute("SELECT * FROM power_snapshots WHERE id=?", (body.snapshot_id,)).fetchone()
-        assert_snapshot_status(snap, "frozen")
+        assert_snapshot_sealed(snap)
         if snap["council_id"] != prop["council_id"]:
             raise HTTPException(409, "快照与议事会不匹配")
         now = time.time()

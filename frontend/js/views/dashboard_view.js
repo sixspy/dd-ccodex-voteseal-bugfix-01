@@ -16,7 +16,8 @@ window.VSDashboard = {
       <div class="stat" v-for="(v,k) in {
         '议事会': d.councils,
         '活跃委托人': d.active_delegates,
-        '冻结快照': d.frozen_snapshots,
+        '已封存快照': d.frozen_snapshots,
+        '缺时刻冻结': d.frozen_snapshots_incomplete,
         '时锁排队': d.timelock_queued,
         '可执行': d.timelock_ready,
         '执行回执': d.receipts,

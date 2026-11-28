@@ -23,8 +23,13 @@ def dashboard(user=Depends(current_user)):
         }
         queue_ready = c("SELECT COUNT(*) FROM timelock_queue WHERE status='ready'")
         queue_queued = c("SELECT COUNT(*) FROM timelock_queue WHERE status='queued'")
-        # BUGFIX-01 埋雷：无时刻冻结仍当已封存齐套假绿
-        frozen_snaps = c("SELECT COUNT(*) FROM power_snapshots WHERE status='frozen'")
+        # 已封存只计「状态 frozen 且冻结时刻齐套」；缺时刻单独计数，禁止假绿。
+        sealed_snaps = c(
+            "SELECT COUNT(*) FROM power_snapshots WHERE status='frozen' AND frozen_at IS NOT NULL"
+        )
+        incomplete_snaps = c(
+            "SELECT COUNT(*) FROM power_snapshots WHERE status='frozen' AND frozen_at IS NULL"
+        )
         active_delegates = c("SELECT COUNT(*) FROM delegates WHERE status='active'")
         return {
             "product": PRODUCT_META["name"],
@@ -33,7 +38,8 @@ def dashboard(user=Depends(current_user)):
             "skeleton": PRODUCT_META["skeleton"],
             "councils": c("SELECT COUNT(*) FROM councils"),
             "active_delegates": active_delegates,
-            "frozen_snapshots": frozen_snaps,
+            "frozen_snapshots": sealed_snaps,
+            "frozen_snapshots_incomplete": incomplete_snaps,
             "proposals_by_status": by_status,
             "timelock_queued": queue_queued,
             "timelock_ready": queue_ready,

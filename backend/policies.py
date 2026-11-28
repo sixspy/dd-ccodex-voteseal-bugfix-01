@@ -20,6 +20,16 @@ def assert_snapshot_status(row, *allowed: str) -> None:
         raise HTTPException(409, f"快照状态不允许：当前={row['status']} 允许={allowed}")
 
 
+def assert_snapshot_sealed(row) -> None:
+    """正式引用快照须状态与冻结时刻齐套：缺冻结时刻视为未封存。"""
+    if row is None:
+        raise HTTPException(404, "快照不存在")
+    if row["status"] != "frozen":
+        raise HTTPException(409, f"快照状态不允许：当前={row['status']} 允许=('frozen',)")
+    if row["frozen_at"] is None:
+        raise HTTPException(409, "快照已标冻结但冻结时刻为空，禁止正式引用")
+
+
 def assert_queue_status(row, *allowed: str) -> None:
     if row is None:
         raise HTTPException(404, "时锁条目不存在")
